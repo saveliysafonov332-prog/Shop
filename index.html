@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fluxx Metro Shop</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#17212b);--fg:var(--tg-theme-text-color,#fff);--card:var(--tg-theme-secondary-bg-color,#232e3c);--hint:var(--tg-theme-hint-color,#8a9bab);--acc:#ffb21a}
+body{margin:0;padding:16px 16px 96px;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+h1{margin:0;font-size:28px;font-weight:900;border-bottom:4px solid var(--acc);padding-bottom:8px}
+h2{font-size:18px;margin:24px 0 8px}
+.item{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:8px;padding:12px;margin-bottom:8px}
+.name{flex:1;min-width:0;overflow-wrap:anywhere}.price{font-weight:700;color:var(--hint)}
+button{font:inherit;font-weight:700;width:36px;height:36px;border:0;border-radius:6px;background:var(--acc);color:#1b1b1b}
+.qty{min-width:20px;text-align:center}
+</style></head><body>
+<h1>Fluxx Metro Shop</h1><main id="list"></main>
+<script>
+const tg = window.Telegram.WebApp, cart = {}, list = document.getElementById('list');
+tg.ready(); tg.expand();
+let goods = [];
+try {
+  const d = new URLSearchParams(location.search).get('d').replace(/-/g,'+').replace(/_/g,'/');
+  goods = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(d), c => c.charCodeAt(0))));
+} catch (e) {}
+const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+function total() {
+  const sum = goods.reduce((a, g) => a + g[2] * (cart[g[0]] || 0), 0);
+  if (sum) { tg.MainButton.setText('В корзину: ' + sum + ' ₽'); tg.MainButton.show(); } else tg.MainButton.hide();
+}
+const groups = {};
+goods.forEach(g => (groups[g[4]] = groups[g[4]] || []).push(g));
+for (const [cat, items] of Object.entries(groups)) {
+  list.append(el('h2', '', cat));
+  for (const [id, name, price, stock] of items) {
+    const row = el('div', 'item'), info = el('div', 'name', name), q = el('span', 'qty', 0);
+    info.append(el('div', 'price', price + ' ₽'));
+    const step = d => { cart[id] = Math.max(0, Math.min((cart[id] || 0) + d, stock ?? 99)); q.textContent = cart[id]; total(); };
+    const minus = el('button', '', '−'), plus = el('button', '', '+');
+    minus.onclick = () => step(-1); plus.onclick = () => step(1);
+    row.append(info, minus, q, plus); list.append(row);
+  }
+}
+if (!goods.length) list.append(el('p', '', 'Откройте магазин кнопкой в боте. Если товаров нет, загляните позже.'));
+tg.MainButton.onClick(() => tg.sendData(JSON.stringify(Object.fromEntries(Object.entries(cart).filter(x => x[1])))));
+</script></body></html>
